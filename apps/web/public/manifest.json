@@ -1,0 +1,10 @@
+{
+  "name": "CazaPrecio MX — Cupones y Comparador",
+  "short_name": "CazaPrecio MX",
+  "description": "Compara precios entre Amazon México y Mercado Libre y descubre cupones verificados de liquidación.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#f8fafc",
+  "theme_color": "#059669",
+  "lang": "es-MX"
+}

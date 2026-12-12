@@ -1,0 +1,41 @@
+# C-end Mexican consumer storefront (e.g., cazaprecio.mx)
+{$SITE_DOMAIN:localhost} {
+    encode gzip zstd
+
+    @api path /api/* /go/* /health
+    handle @api {
+        reverse_proxy api:8000
+    }
+
+    handle {
+        reverse_proxy web:3000
+    }
+}
+
+# B-end Chinese seller portal (e.g., seller.cazaprecio.mx)
+seller.{$SITE_DOMAIN:localhost} {
+    encode gzip zstd
+
+    @api path /api/* /health
+    handle @api {
+        reverse_proxy api:8000
+    }
+
+    handle {
+        reverse_proxy web:3000
+    }
+}
+
+# Internal Admin Ops console (e.g., admin.cazaprecio.mx)
+admin.{$SITE_DOMAIN:localhost} {
+    encode gzip zstd
+
+    @api path /api/* /health
+    handle @api {
+        reverse_proxy api:8000
+    }
+
+    handle {
+        reverse_proxy web:3000
+    }
+}
