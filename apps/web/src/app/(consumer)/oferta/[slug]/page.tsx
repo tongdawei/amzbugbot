@@ -1,7 +1,11 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { CopyCodeButton } from "@/components/CopyCodeButton";
 import { CouponCard } from "@/components/CouponCard";
-import { apiFetch, DealDetailResponse, formatMXN, platformLabel, verdictBadge } from "@/lib/api";
+import { SparklesIcon, TrendingDownIcon } from "@/components/Icons";
+import { PriceHistoryChart } from "@/components/PriceHistoryChart";
+import { VerdictTooltip } from "@/components/VerdictTooltip";
+import { apiFetch, DealDetailResponse, formatMXN, platformLabel } from "@/lib/api";
 
 export default async function DealDetailPage({
   params,
@@ -19,27 +23,33 @@ export default async function DealDetailPage({
 
   const { coupon, price_history, alternatives } = detail;
   const prod = coupon.product;
-  const badge = verdictBadge(coupon.price_verdict);
 
   return (
-    <div className="space-y-8">
-      <nav className="text-xs text-slate-500">
-        <Link href="/" className="hover:text-emerald-700">
+    <div className="max-w-6xl mx-auto px-4 py-6 sm:py-8 space-y-8">
+      <nav
+        style={{ animationDelay: "0ms" }}
+        className="motion-hero-item text-xs text-ink-muted flex items-center gap-2"
+      >
+        <Link href="/" className="hover:text-pine-800 transition-colors font-semibold">
           Inicio
-        </Link>{" "}
-        / <span className="text-slate-700">{coupon.ai_title_es}</span>
+        </Link>
+        <span className="text-line-strong">/</span>
+        <span className="text-ink truncate">{coupon.ai_title_es}</span>
       </nav>
 
-      <section className="rounded-3xl border border-slate-200 bg-white p-6 shadow-sm grid grid-cols-1 md:grid-cols-3 gap-6">
-        <div className="md:col-span-1 flex items-center justify-center bg-slate-50 rounded-2xl p-4">
+      <section
+        style={{ animationDelay: "45ms" }}
+        className="motion-hero-item rounded-2xl border border-line bg-white p-6 grid grid-cols-1 md:grid-cols-3 gap-6"
+      >
+        <div className="md:col-span-1 card-shell flex items-center justify-center bg-paper border border-line rounded-xl p-5 overflow-hidden">
           {prod?.image_url ? (
             <img
               src={prod.image_url}
               alt={coupon.ai_title_es}
-              className="max-h-64 rounded-xl object-contain"
+              className="card-image-zoom max-h-64 rounded-lg object-contain"
             />
           ) : (
-            <div className="h-48 w-full flex items-center justify-center text-slate-400 text-sm">
+            <div className="h-48 w-full flex items-center justify-center text-ink-subtle text-sm">
               Sin imagen
             </div>
           )}
@@ -47,32 +57,38 @@ export default async function DealDetailPage({
 
         <div className="md:col-span-2 space-y-4">
           <div className="flex flex-wrap items-center gap-2">
-            <span className="rounded-full bg-slate-900 px-3 py-1 text-xs font-bold text-amber-300">
+            <span
+              className={`rounded-md px-2.5 py-1 text-xs font-bold ${
+                coupon.platform === "amazon_mx"
+                  ? "bg-ink text-amber-300"
+                  : "bg-[#FFE600] text-ink"
+              }`}
+            >
               {platformLabel(coupon.platform)}
             </span>
-            <span className={`rounded-full border px-3 py-1 text-xs font-semibold ${badge.className}`}>
-              {badge.label}
-            </span>
-            <span className="rounded-full bg-emerald-600 px-3 py-1 text-xs font-bold text-white">
-              -{Math.round(Number(coupon.real_discount_pct))}% real vs promedio 30d
+            <VerdictTooltip verdict={coupon.price_verdict} size="md" />
+            <span className="rounded-md bg-citron-400 border border-pine-800/15 px-2.5 py-1 font-display text-xs font-extrabold text-ink tabular-nums">
+              -{Math.round(Number(coupon.real_discount_pct))}% vs promedio 30d
             </span>
           </div>
 
-          <h1 className="text-2xl font-extrabold text-slate-900">{coupon.ai_title_es}</h1>
+          <h1 className="font-display text-2xl sm:text-3xl font-extrabold tracking-[-0.025em] text-ink text-balance leading-tight">
+            {coupon.ai_title_es}
+          </h1>
 
-          <div className="flex items-baseline gap-3">
-            <span className="text-3xl font-black text-emerald-700">
+          <div className="flex items-baseline gap-3 tabular-nums">
+            <span className="font-display text-4xl font-extrabold tracking-[-0.03em] text-pine-800 leading-none">
               {formatMXN(coupon.final_price_mxn ?? prod?.current_price_mxn)}
             </span>
             {prod?.current_price_mxn && (
-              <span className="text-base text-slate-400 line-through">
+              <span className="text-base text-ink-subtle line-through">
                 {formatMXN(prod.current_price_mxn)}
               </span>
             )}
           </div>
 
           {coupon.ai_bullets_es.length > 0 && (
-            <ul className="space-y-1.5 text-sm text-slate-700 list-disc pl-5">
+            <ul className="space-y-1.5 text-sm text-ink-muted list-disc pl-5 leading-relaxed">
               {coupon.ai_bullets_es.map((b, idx) => (
                 <li key={idx}>{b}</li>
               ))}
@@ -81,61 +97,72 @@ export default async function DealDetailPage({
 
           <div className="flex flex-wrap gap-3 pt-2">
             {coupon.promo_code && (
-              <div className="rounded-xl border-2 border-dashed border-emerald-500 bg-emerald-50 px-5 py-3 text-sm font-black text-emerald-800">
-                Código: {coupon.promo_code}
-              </div>
+              <CopyCodeButton
+                code={coupon.promo_code}
+                couponId={coupon.id}
+                variant="hero"
+                prefix="Código:"
+              />
             )}
             <a
               href={coupon.go_url}
               target="_blank"
               rel="noopener noreferrer"
-              className="rounded-xl bg-slate-900 px-6 py-3 text-sm font-bold text-white hover:bg-emerald-700 transition-colors"
+              className="tactile-btn btn-sheen inline-flex items-center justify-center rounded-xl bg-ink px-6 py-3 text-sm font-bold text-white hover:bg-pine-800"
             >
-              Aprovechar oferta en {platformLabel(coupon.platform)} →
+              Ir a {platformLabel(coupon.platform)}
             </a>
           </div>
 
           {prod && (
-            <div className="text-xs text-slate-500 pt-2 border-t border-slate-100 flex flex-wrap gap-4">
+            <div className="text-xs text-ink-muted pt-3 border-t border-line flex flex-wrap gap-x-5 gap-y-1.5 tabular-nums">
               {prod.avg_30d_price_mxn && (
                 <span>Promedio 30 días: {formatMXN(prod.avg_30d_price_mxn)}</span>
               )}
               {prod.lowest_90d_price_mxn && (
-                <span>Mínimo 90 días: {formatMXN(prod.lowest_90d_price_mxn)}</span>
+                <span className="text-pine-800 font-bold">
+                  Mínimo 90 días: {formatMXN(prod.lowest_90d_price_mxn)}
+                </span>
               )}
-              <span>Actualizado: {new Date(prod.price_updated_at).toLocaleString("es-MX")}</span>
+              <span className="text-ink-subtle">
+                Actualizado: {new Date(prod.price_updated_at).toLocaleString("es-MX")}
+              </span>
             </div>
           )}
         </div>
       </section>
 
       {price_history.length > 0 && (
-        <section className="rounded-2xl border border-slate-200 bg-white p-5 space-y-3">
-          <h2 className="text-base font-bold text-slate-900">📈 Historial de precios reciente</h2>
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-            {price_history.slice(-8).map((pt, idx) => (
-              <div key={idx} className="rounded-xl bg-slate-50 p-3 border border-slate-100">
-                <div className="text-xs text-slate-500">
-                  {new Date(pt.recorded_at).toLocaleDateString("es-MX")}
-                </div>
-                <div className="text-sm font-bold text-slate-900 mt-0.5">
-                  {formatMXN(pt.price_mxn)}
-                </div>
-                <div className="text-[10px] uppercase text-slate-400">{pt.source}</div>
-              </div>
-            ))}
+        <section
+          style={{ animationDelay: "110ms" }}
+          className="motion-hero-item rounded-2xl border border-line bg-white p-5 sm:p-6 space-y-4"
+        >
+          <div className="flex items-center justify-between gap-2 flex-wrap">
+            <h2 className="inline-flex items-center gap-2 font-display text-lg font-extrabold text-ink">
+              <TrendingDownIcon size={18} className="text-pine-800" />
+              <span>Historial de precios reciente</span>
+            </h2>
+            <span className="text-xs text-ink-subtle">
+              Desliza sobre la línea para ver cada registro
+            </span>
           </div>
+          <PriceHistoryChart
+            points={price_history}
+            avg30dPrice={prod?.avg_30d_price_mxn}
+            lowest90dPrice={prod?.lowest_90d_price_mxn}
+          />
         </section>
       )}
 
       {alternatives.length > 0 && (
-        <section className="space-y-3">
-          <h2 className="text-base font-bold text-slate-900">
-            💡 Alternativas con cupón en la misma categoría
+        <section className="space-y-4">
+          <h2 className="inline-flex items-center gap-2 font-display text-lg font-extrabold text-ink">
+            <SparklesIcon size={17} className="text-pine-800" />
+            <span>Alternativas con cupón en la misma categoría</span>
           </h2>
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-            {alternatives.map((alt) => (
-              <CouponCard key={alt.id} coupon={alt} />
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+            {alternatives.map((alt, idx) => (
+              <CouponCard key={alt.id} coupon={alt} index={idx} />
             ))}
           </div>
         </section>

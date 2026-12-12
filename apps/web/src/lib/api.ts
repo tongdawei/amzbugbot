@@ -140,22 +140,22 @@ export function verdictBadge(verdict: PriceVerdict): { label: string; className:
     case "historical_low":
       return {
         label: "Mínimo histórico",
-        className: "bg-emerald-100 text-emerald-800 border-emerald-200",
+        className: "bg-pine-50 text-pine-900 border-pine-200",
       };
     case "good_deal":
       return {
         label: "Buena oferta",
-        className: "bg-teal-100 text-teal-800 border-teal-200",
+        className: "bg-pine-50/70 text-pine-800 border-pine-200/80",
       };
     case "inflated_warning":
       return {
         label: "Precio inflado",
-        className: "bg-rose-100 text-rose-800 border-rose-200",
+        className: "bg-chili-50 text-chili-700 border-chili-200",
       };
     default:
       return {
         label: "Precio habitual",
-        className: "bg-amber-50 text-amber-800 border-amber-200",
+        className: "bg-paper text-ink-muted border-line",
       };
   }
 }

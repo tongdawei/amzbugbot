@@ -1,13 +1,14 @@
 import Link from "next/link";
-import { CouponCard } from "@/components/CouponCard";
-import { apiFetch, DealsListResponse } from "@/lib/api";
-
-const CATEGORIES = [
-  { slug: "", label: "🔥 Todo" },
-  { slug: "tecnologia", label: "🎧 3C y Celulares" },
-  { slug: "hogar-inteligente", label: "🏠 Hogar Inteligente" },
-  { slug: "electrodomesticos", label: "🍳 Cocina y Hogar" },
-];
+import { CopyCodeButton } from "@/components/CopyCodeButton";
+import { DealsExplorer } from "@/components/DealsExplorer";
+import {
+  CreditCardIcon,
+  FlameIcon,
+  MxFlagIcon,
+  SearchIcon,
+  ShieldCheckIcon,
+} from "@/components/Icons";
+import { apiFetch, DealsListResponse, formatMXN, platformLabel } from "@/lib/api";
 
 const HOT_SEARCHES = [
   "Audífonos",
@@ -23,21 +24,21 @@ const BANK_STRIP = [
     bank: "BBVA",
     store: "Amazon MX",
     badge: "10% OFF",
-    detail: "Compras desde $2,000 con tarjeta digital",
+    detail: "Desde $2,000 con tarjeta digital",
     code: "BBVA10MX",
   },
   {
     bank: "Mercado Pago",
     store: "Mercado Libre",
     badge: "-$150 MXN",
-    detail: "Compras desde $1,200 en envío FULL",
+    detail: "Desde $1,200 en envío FULL",
     code: "MPAGO150",
   },
   {
     bank: "MSI / OXXO",
     store: "Ambas tiendas",
     badge: "Hasta 12 MSI",
-    detail: "Meses sin intereses o pago en efectivo OXXO",
+    detail: "Meses sin intereses o pago en OXXO",
     code: null,
   },
 ];
@@ -60,250 +61,228 @@ export default async function HomePage({
   const onlyMsi = sp.msi === "1";
   const onlyLocal = sp.local === "1";
 
-  let deals: DealsListResponse = { items: [], total: 0, page: 1, page_size: 20 };
+  let deals: DealsListResponse = { items: [], total: 0, page: 1, page_size: 50 };
   let apiError = false;
   try {
-    const params = new URLSearchParams({ sort });
-    if (category) params.set("category", category);
-    if (platform) params.set("platform", platform);
-    deals = await apiFetch<DealsListResponse>(`/api/v1/deals?${params.toString()}`);
+    deals = await apiFetch<DealsListResponse>("/api/v1/deals?sort=featured&page_size=50");
   } catch {
     apiError = true;
   }
 
-  const filteredItems = deals.items.filter((c) => {
-    if (onlyMsi && (!c.product || c.product.msi_months <= 0)) return false;
-    if (onlyLocal && (!c.product || !c.product.is_local_warehouse)) return false;
-    return true;
-  });
-
-  function buildUrl(overrides: Record<string, string | null>) {
-    const next = new URLSearchParams();
-    const base: Record<string, string> = {
-      ...(category ? { category } : {}),
-      ...(sort !== "featured" ? { sort } : {}),
-      ...(platform ? { platform } : {}),
-      ...(onlyMsi ? { msi: "1" } : {}),
-      ...(onlyLocal ? { local: "1" } : {}),
-    };
-    for (const [k, v] of Object.entries(overrides)) {
-      if (v === null || v === "") delete base[k];
-      else base[k] = v;
-    }
-    for (const [k, v] of Object.entries(base)) next.set(k, v);
-    const qs = next.toString();
-    return qs ? `/?${qs}` : "/";
-  }
+  const spotlight = deals.items[0] || null;
+  const spotProd = spotlight?.product;
+  const spotOrig = Number(spotProd?.current_price_mxn || 0);
+  const spotFinal = Number(spotlight?.final_price_mxn ?? spotOrig);
+  const spotSaved = spotOrig > spotFinal ? spotOrig - spotFinal : 0;
+  const spotHeat = spotlight
+    ? Math.max(
+        10,
+        Math.round(
+          spotlight.valid_clicks * 0.8 +
+            spotlight.reported_valid_count * 6 -
+            spotlight.reported_invalid_count * 15
+        )
+      )
+    : 0;
 
   return (
-    <div className="space-y-5">
-      {/* Compact Mobile-First Hero + Instant Search */}
-      <section className="rounded-3xl bg-gradient-to-br from-slate-900 via-slate-800 to-emerald-900 p-5 sm:p-7 text-white shadow-lg">
-        <div className="max-w-2xl space-y-3">
-          <div className="flex flex-wrap items-center gap-2 text-xs">
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-500/20 border border-emerald-400/40 px-2.5 py-0.5 font-semibold text-emerald-200">
-              <span className="relative flex h-2 w-2">
-                <span className="animate-pulse-ring absolute inline-flex h-full w-full rounded-full bg-emerald-400" />
-                <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-400" />
-              </span>
-              🇲🇽 Amazon MX + Mercado Libre en vivo
-            </span>
-            <span className="text-emerald-200/90 font-medium">
-              ✓ Precios en MXN verificados contra inflados
-            </span>
-          </div>
-
-          <h1 className="text-2xl sm:text-3xl font-black tracking-tight leading-tight">
-            Compara precios reales y caza cupones ocultos sin trucos
-          </h1>
-
-          <form action="/buscar" method="GET" className="flex flex-col sm:flex-row gap-2 pt-1">
-            <input
-              type="text"
-              name="q"
-              placeholder="¿Qué buscas hoy? Ej. audífonos, freidora, celular..."
-              className="flex-1 rounded-xl px-4 py-3 text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-emerald-400 transition-shadow"
-            />
-            <button
-              type="submit"
-              className="btn-shimmer rounded-xl bg-emerald-500 px-6 py-3 text-sm font-extrabold text-slate-950 hover:bg-emerald-400 active:scale-95 transition-all"
+    <div>
+      {/* Committed Full-Bleed Pine Masthead Band — puts live mechanism right in viewport 1 */}
+      <section className="pine-hero-field border-b border-pine-950/30 text-white">
+        <div className="max-w-6xl mx-auto px-4 py-7 sm:py-10 grid grid-cols-1 lg:grid-cols-12 gap-7 lg:gap-8 items-center">
+          {/* Left: Editorial headline + crisp utility search */}
+          <div className="lg:col-span-7 space-y-4">
+            <div
+              style={{ animationDelay: "0ms" }}
+              className="motion-hero-item flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs font-medium text-pine-100"
             >
-              Buscar y Comparar
-            </button>
-          </form>
-
-          {/* Mexican Trending Quick Searches */}
-          <div className="flex items-center gap-1.5 overflow-x-auto whitespace-nowrap pt-1 text-xs">
-            <span className="text-slate-300 font-medium">Lo más buscado:</span>
-            {HOT_SEARCHES.map((term) => (
-              <Link
-                key={term}
-                href={`/buscar?q=${encodeURIComponent(term)}`}
-                className="rounded-full bg-white/10 hover:bg-white/20 px-2.5 py-1 text-slate-100 transition-colors"
-              >
-                {term}
-              </Link>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      {/* Mexican Bank & Payment Promos Strip */}
-      <section className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-        {BANK_STRIP.map((b) => (
-          <div
-            key={b.bank}
-            className="rounded-2xl border border-emerald-200/80 bg-white px-4 py-3 flex items-center justify-between gap-2 shadow-sm"
-          >
-            <div className="min-w-0">
-              <div className="flex items-center gap-1.5 text-xs font-extrabold text-slate-900">
-                <span>💳 {b.bank}</span>
-                <span className="rounded-md bg-emerald-100 px-1.5 py-0.5 text-[10px] text-emerald-800">
-                  {b.badge}
+              <span className="inline-flex items-center gap-2">
+                <span className="relative flex h-2 w-2">
+                  <span className="animate-pulse-ring absolute inline-flex h-full w-full rounded-full bg-citron-400" />
+                  <span className="relative inline-flex rounded-full h-2 w-2 bg-citron-400" />
                 </span>
-              </div>
-              <p className="text-[11px] text-slate-500 truncate mt-0.5">
-                {b.store} · {b.detail}
-              </p>
-            </div>
-            {b.code && (
-              <span className="shrink-0 rounded-lg border border-dashed border-emerald-500 bg-emerald-50 px-2 py-1 text-[11px] font-black text-emerald-800">
-                {b.code}
+                <MxFlagIcon />
+                <span className="font-semibold text-white">Amazon MX y Mercado Libre</span>
               </span>
-            )}
-          </div>
-        ))}
-      </section>
+              <span className="inline-flex items-center gap-1.5 text-pine-100/90">
+                <ShieldCheckIcon size={14} className="text-citron-400" />
+                <span>Verificado contra precios inflados</span>
+              </span>
+            </div>
 
-      {/* Category & Mexican Quick Filters (MSI / Prime-FULL / Store) */}
-      <section className="space-y-2.5">
-        <div className="flex items-center justify-between flex-wrap gap-2">
-          <div className="flex items-center gap-1.5 overflow-x-auto pb-1">
-            {CATEGORIES.map((cat) => {
-              const active = category === cat.slug;
-              return (
+            <h1
+              style={{ animationDelay: "50ms" }}
+              className="motion-hero-item font-display text-3xl sm:text-[2.65rem] font-extrabold tracking-[-0.03em] leading-[1.06] text-balance text-white"
+            >
+              Precios reales y cupones ocultos sin trucos.
+            </h1>
+
+            <p
+              style={{ animationDelay: "90ms" }}
+              className="motion-hero-item text-sm sm:text-[15px] text-pine-100/90 max-w-xl leading-relaxed"
+            >
+              Contrastamos cada oferta contra su historial de 90 días en MXN para mostrarte solo rebajas comprobadas y códigos activos.
+            </p>
+
+            <form
+              action="/buscar"
+              method="GET"
+              style={{ animationDelay: "130ms" }}
+              className="motion-hero-item search-shell flex flex-col sm:flex-row gap-2 rounded-2xl bg-white p-1.5 shadow-[0_14px_32px_-12px_rgba(5,46,34,0.45)]"
+            >
+              <div className="flex flex-1 items-center gap-2.5 pl-3 pr-2">
+                <SearchIcon size={17} className="text-ink-subtle" />
+                <input
+                  type="text"
+                  name="q"
+                  placeholder="Busca audífonos, freidora, cargador GaN, tenis..."
+                  className="w-full bg-transparent py-2.5 text-sm text-ink placeholder:text-ink-subtle focus:outline-none"
+                />
+              </div>
+              <button
+                type="submit"
+                className="tactile-btn btn-sheen rounded-xl bg-citron-400 px-6 py-2.5 font-display text-sm font-extrabold text-ink hover:bg-citron-300"
+              >
+                Buscar y comparar
+              </button>
+            </form>
+
+            {/* Trending Quick Searches — quiet inline typographic links */}
+            <div
+              style={{ animationDelay: "170ms" }}
+              className="motion-hero-item flex items-center gap-2 overflow-x-auto whitespace-nowrap pt-0.5 text-xs"
+            >
+              <span className="text-pine-200 font-medium">Tendencias:</span>
+              {HOT_SEARCHES.map((term) => (
                 <Link
-                  key={cat.slug || "all"}
-                  href={buildUrl({ category: cat.slug || null })}
-                  className={`whitespace-nowrap rounded-full px-3.5 py-1.5 text-xs font-bold border transition-colors ${
-                    active
-                      ? "bg-emerald-600 text-white border-emerald-600"
-                      : "bg-white text-slate-700 border-slate-200 hover:border-emerald-400"
-                  }`}
+                  key={term}
+                  href={`/buscar?q=${encodeURIComponent(term)}`}
+                  className="tactile-chip rounded-md bg-pine-900/65 hover:bg-pine-900 border border-white/10 px-2.5 py-1 text-pine-100 hover:text-white"
                 >
-                  {cat.label}
+                  {term}
                 </Link>
-              );
-            })}
+              ))}
+            </div>
           </div>
 
-          <div className="flex items-center gap-2 text-xs text-slate-500">
-            <span>Orden:</span>
-            <Link
-              href={buildUrl({ sort: "featured" })}
-              className={sort === "featured" ? "font-bold text-emerald-700" : "hover:text-slate-900"}
+          {/* Right: Live #1 Spotlight Deal Ticket (proves the mechanism in viewport 1) */}
+          {spotlight && (
+            <div
+              style={{ animationDelay: "120ms" }}
+              className="motion-hero-item lg:col-span-5"
             >
-              🔥 Más calientes
-            </Link>
-            <Link
-              href={buildUrl({ sort: "discount" })}
-              className={sort === "discount" ? "font-bold text-emerald-700" : "hover:text-slate-900"}
-            >
-              Mayor % OFF
-            </Link>
-          </div>
-        </div>
+              <div className="rounded-2xl bg-white text-ink border border-pine-950/15 shadow-[0_20px_42px_-18px_rgba(5,46,34,0.5)] overflow-hidden">
+                {/* Spotlight Top Rail */}
+                <div className="flex items-center justify-between gap-2 bg-paper px-4 py-2.5 border-b border-line">
+                  <div className="flex items-center gap-2 text-xs font-bold text-ink">
+                    <span className="inline-flex items-center gap-1 text-chili-600 tabular-nums">
+                      <FlameIcon size={13} />
+                      <span>{spotHeat}°</span>
+                    </span>
+                    <span className="text-line-strong">/</span>
+                    <span className="text-ink-muted">Destacada hoy en {platformLabel(spotlight.platform)}</span>
+                  </div>
+                  <span className="rounded-md bg-citron-400 px-2 py-0.5 font-display text-xs font-extrabold text-ink tabular-nums">
+                    -{Math.round(Number(spotlight.real_discount_pct))}%
+                  </span>
+                </div>
 
-        {/* Mexican shopper toggles */}
-        <div className="flex items-center gap-1.5 overflow-x-auto whitespace-nowrap text-xs">
-          <Link
-            href={buildUrl({ msi: onlyMsi ? null : "1" })}
-            className={`rounded-full px-3 py-1 font-semibold border ${
-              onlyMsi
-                ? "bg-slate-900 text-white border-slate-900"
-                : "bg-white text-slate-600 border-slate-200"
-            }`}
-          >
-            💳 Solo con MSI
-          </Link>
-          <Link
-            href={buildUrl({ local: onlyLocal ? null : "1" })}
-            className={`rounded-full px-3 py-1 font-semibold border ${
-              onlyLocal
-                ? "bg-slate-900 text-white border-slate-900"
-                : "bg-white text-slate-600 border-slate-200"
-            }`}
-          >
-            ⚡ Envío Local (Prime / FULL)
-          </Link>
-          <Link
-            href={buildUrl({ platform: platform === "amazon_mx" ? null : "amazon_mx" })}
-            className={`rounded-full px-3 py-1 font-semibold border ${
-              platform === "amazon_mx"
-                ? "bg-slate-900 text-amber-300 border-slate-900"
-                : "bg-white text-slate-600 border-slate-200"
-            }`}
-          >
-            Amazon MX
-          </Link>
-          <Link
-            href={buildUrl({ platform: platform === "mercadolibre_mx" ? null : "mercadolibre_mx" })}
-            className={`rounded-full px-3 py-1 font-semibold border ${
-              platform === "mercadolibre_mx"
-                ? "bg-yellow-300 text-slate-900 border-yellow-400"
-                : "bg-white text-slate-600 border-slate-200"
-            }`}
-          >
-            Mercado Libre
-          </Link>
+                {/* Product Body */}
+                <div className="p-4 space-y-3.5">
+                  <Link href={`/oferta/${spotlight.slug}`} className="flex gap-3.5 group">
+                    {spotProd?.image_url && (
+                      <div className="h-20 w-20 rounded-xl overflow-hidden border border-line shrink-0 bg-paper">
+                        <img
+                          src={spotProd.image_url}
+                          alt={spotlight.ai_title_es}
+                          className="card-image-zoom h-full w-full object-cover"
+                        />
+                      </div>
+                    )}
+                    <div className="min-w-0 flex-1">
+                      <h2 className="text-sm font-bold text-ink group-hover:text-pine-800 transition-colors duration-150 line-clamp-2 leading-snug">
+                        {spotlight.ai_title_es}
+                      </h2>
+                      <div className="mt-1.5 flex items-baseline gap-2 tabular-nums">
+                        <span className="font-display text-2xl font-extrabold tracking-[-0.02em] text-pine-800 leading-none">
+                          {formatMXN(spotFinal)}
+                        </span>
+                        {spotOrig > spotFinal && (
+                          <span className="text-xs text-ink-subtle line-through">
+                            {formatMXN(spotOrig)}
+                          </span>
+                        )}
+                      </div>
+                      {spotSaved > 0 && (
+                        <p className="mt-1 text-[11px] font-semibold text-pine-700 tabular-nums">
+                          Ahorro verificado de {formatMXN(spotSaved)}
+                        </p>
+                      )}
+                    </div>
+                  </Link>
+
+                  <div className="pt-3 border-t border-dashed border-line-strong flex items-center gap-2">
+                    {spotlight.promo_code && (
+                      <CopyCodeButton
+                        code={spotlight.promo_code}
+                        couponId={spotlight.id}
+                        variant="card"
+                      />
+                    )}
+                    <Link
+                      href={`/oferta/${spotlight.slug}`}
+                      className="tactile-btn shrink-0 rounded-xl bg-ink px-4 py-2 text-xs font-bold text-white hover:bg-pine-800"
+                    >
+                      Ver historial
+                    </Link>
+                  </div>
+                </div>
+              </div>
+            </div>
+          )}
         </div>
       </section>
 
-      {/* Deals Grid */}
-      {apiError ? (
-        <div className="rounded-2xl border border-amber-200 bg-amber-50 p-6 text-sm text-amber-900">
-          No pudimos cargar las ofertas en este momento. Intenta recargar en unos segundos.
-        </div>
-      ) : filteredItems.length === 0 ? (
-        <div className="rounded-2xl border border-slate-200 bg-white p-8 text-center text-sm text-slate-500">
-          No hay ofertas que coincidan con esos filtros.{" "}
-          <Link href="/" className="text-emerald-700 font-bold underline">
-            Ver todas las ofertas
-          </Link>
-        </div>
-      ) : (
-        <section className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-          {filteredItems.map((coupon, idx) => (
-            <CouponCard key={coupon.id} coupon={coupon} index={idx} />
+      {/* Full-Bleed Bank & Payment Promos Ledger (zero truncated floating boxes) */}
+      <section className="bg-white border-b border-line">
+        <div className="max-w-6xl mx-auto px-4 grid grid-cols-1 md:grid-cols-3 divide-y md:divide-y-0 md:divide-x divide-line">
+          {BANK_STRIP.map((b) => (
+            <div
+              key={b.bank}
+              className="py-3 md:px-4 first:md:pl-0 last:md:pr-0 flex items-center justify-between gap-3"
+            >
+              <div className="min-w-0">
+                <div className="flex items-center gap-2 text-xs">
+                  <span className="inline-flex items-center gap-1.5 font-bold text-ink whitespace-nowrap">
+                    <CreditCardIcon size={14} className="text-pine-800" />
+                    <span>{b.bank}</span>
+                  </span>
+                  <span className="rounded bg-pine-50 border border-pine-200/70 px-1.5 py-0.5 text-[10px] font-extrabold text-pine-800 tabular-nums whitespace-nowrap">
+                    {b.badge}
+                  </span>
+                </div>
+                <p className="text-[11px] text-ink-muted mt-0.5 leading-snug">
+                  {b.store}: {b.detail}
+                </p>
+              </div>
+              {b.code && <CopyCodeButton code={b.code} variant="compact" prefix="" />}
+            </div>
           ))}
-        </section>
-      )}
-
-      {/* WhatsApp Channel Retention Banner */}
-      <section
-        id="whatsapp-canal"
-        className="rounded-3xl border border-emerald-200 bg-emerald-50 p-5 sm:p-6 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4"
-      >
-        <div className="space-y-1">
-          <span className="text-xs font-extrabold text-emerald-700">
-            📲 CANAL GRATUITO DE WHATSAPP · CERO SPAM
-          </span>
-          <h2 className="text-lg font-black text-slate-900">
-            Recibe los ofertones y errores de precio antes de que se agoten
-          </h2>
-          <p className="text-xs text-slate-600">
-            Solo enviamos descuentos reales verificados con historial de 90 días en Amazon MX y Mercado Libre.
-          </p>
         </div>
-        <a
-          href="https://whatsapp.com/channel/"
-          target="_blank"
-          rel="noopener noreferrer"
-          className="btn-shimmer shrink-0 rounded-xl bg-emerald-600 px-5 py-3 text-sm font-extrabold text-white hover:bg-emerald-700 active:scale-95 transition-all"
-        >
-          Unirme gratis al Canal →
-        </a>
       </section>
+
+      {/* Main Editorial Workspace */}
+      <div className="max-w-6xl mx-auto px-4 py-6 sm:py-8 space-y-8">
+        <DealsExplorer
+          initialItems={deals.items}
+          apiError={apiError}
+          initialCategory={category}
+          initialSort={sort}
+          initialPlatform={platform}
+          initialOnlyMsi={onlyMsi}
+          initialOnlyLocal={onlyLocal}
+        />
+      </div>
     </div>
   );
 }
